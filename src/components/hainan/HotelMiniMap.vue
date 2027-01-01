@@ -1,35 +1,31 @@
 <template>
   <div class="space-y-4">
     <div
-      class="hainan-mini-map relative z-0 isolate rounded-xl overflow-hidden border"
-      :class="{ 'hainan-map-dark-tiles': isDark && !usingFallback }"
-      :style="{ borderColor: 'var(--border-strong)', background: isDark ? '#071324' : '#e0f2fe' }"
+      class="rounded-2xl p-1.5 border"
+      style="background: rgba(15, 23, 42, 0.56); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);"
     >
       <div
-        ref="miniMapEl"
-        class="w-full h-[260px] sm:h-[300px]"
-      ></div>
-      <div
-        v-if="usingFallback"
-        class="absolute top-2 left-2 z-[400] px-2.5 py-0.5 rounded-full text-[11px]"
-        :style="{
-          background: isDark ? 'rgba(9,13,24,0.82)' : 'rgba(255,255,255,0.88)',
-          color: 'var(--text-muted)',
-          border: '1px solid var(--border)'
-        }"
+        class="hainan-mini-map relative z-0 isolate rounded-xl overflow-hidden border"
+        style="border-color: rgba(255, 255, 255, 0.72); background: #aad3df;"
       >
-        离线参考坐标模式
-      </div>
-      <div
-        v-else
-        class="absolute bottom-2 left-2 z-[400] px-2 py-0.5 rounded-full text-[10px] pointer-events-none"
-        :style="{
-          background: isDark ? 'rgba(9,13,24,0.78)' : 'rgba(255,255,255,0.86)',
-          color: 'var(--text-muted)',
-          border: '1px solid var(--border)'
-        }"
-      >
-        {{ activeMode === 'amap' ? '高德底图（GCJ-02 已对齐）' : 'Esri 路网（WGS-84 原生）' }}
+        <div
+          ref="miniMapEl"
+          class="w-full h-[270px] sm:h-[310px]"
+        ></div>
+        <div
+          v-if="usingFallback"
+          class="absolute top-2 left-2 z-[400] px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+          style="background: rgba(255,255,255,0.92); color: #0f172a; border: 1px solid rgba(15,23,42,0.14);"
+        >
+          离线参考坐标模式
+        </div>
+        <div
+          v-else
+          class="absolute bottom-2 left-2 z-[400] px-2.5 py-0.5 rounded-full text-[10px] pointer-events-none font-medium"
+          style="background: rgba(255,255,255,0.9); color: #0f172a; border: 1px solid rgba(15,23,42,0.12);"
+        >
+          {{ activeMode === 'osm' ? 'OSM 浅色底图（WGS-84）' : activeMode === 'amap' ? '高德中文底图（GCJ-02 已对齐）' : 'Esri 浅色路网（WGS-84）' }}
+        </div>
       </div>
     </div>
 
@@ -75,7 +71,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { PoiType, StayOption } from '../../data/hainanStays'
@@ -85,11 +81,8 @@ const props = defineProps<{
   hotel: StayOption
 }>()
 
-const themeContext = inject<{ isDark: Ref<boolean> }>('theme')
-const isDark = themeContext?.isDark ?? ref(true)
-
 const miniMapEl = ref<HTMLElement | null>(null)
-const activeMode = ref<'amap' | 'esri'>('esri')
+const activeMode = ref<'osm' | 'esri' | 'amap'>('osm')
 const usingFallback = ref(false)
 let miniMap: L.Map | null = null
 let currentTileLayer: L.TileLayer | null = null
@@ -101,15 +94,15 @@ const toMapCoord = (lat: number, lng: number): [number, number] =>
 const poiColor = (t: PoiType) => {
   switch (t) {
     case '餐饮':
-      return '#fbbf24'
+      return '#f59e0b'
     case '超市':
-      return '#34d399'
+      return '#10b981'
     case '药店':
-      return '#38bdf8'
+      return '#0ea5e9'
     case '车店':
-      return '#fb923c'
+      return '#f97316'
     default:
-      return '#c084fc'
+      return '#9333ea'
   }
 }
 
@@ -128,43 +121,55 @@ const drawMarkers = () => {
 
   L.circle(hotelPos, {
     radius: 1000,
-    color: isDark.value ? 'rgba(148,163,184,0.34)' : 'rgba(51,65,85,0.24)',
-    weight: 1,
+    color: 'rgba(15,23,42,0.28)',
+    weight: 1.2,
     dashArray: '4 4',
     fill: false
   }).addTo(markerLayerGroup)
 
   const pts: [number, number][] = [hotelPos]
 
-  L.circleMarker(hotelPos, {
-    radius: 9,
+  const hotelPin = L.circleMarker(hotelPos, {
+    radius: 10,
     color: '#ffffff',
-    weight: 2.5,
-    fillColor: '#f43f5e',
+    weight: 3,
+    fillColor: '#e11d48',
     fillOpacity: 1
   })
-    .bindPopup(`<strong>${escapeHtml(props.hotel.name)}</strong><br/>${escapeHtml(props.hotel.distanceText)}`)
+    .bindPopup(`<div style="color:#0f172a;font-size:12px;"><strong>${escapeHtml(props.hotel.name)}</strong><br/>${escapeHtml(props.hotel.distanceText)}</div>`)
     .addTo(markerLayerGroup)
+
+  const shortTitle = props.hotel.name.split(/[（(]/)[0].slice(0, 14)
+  L.marker(hotelPos, {
+    interactive: false,
+    icon: L.divIcon({
+      className: 'hainan-mini-label',
+      html: `<div style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:9999px;background:rgba(255,255,255,0.95);border:1px solid rgba(225,29,72,0.45);color:#881337;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 2px 6px rgba(15,23,42,0.18);">${escapeHtml(shortTitle)}</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [-12, 11]
+    })
+  }).addTo(markerLayerGroup)
 
   props.hotel.nearbyPois.forEach((poi) => {
     const pos = toMapCoord(poi.lat, poi.lng)
     pts.push(pos)
     L.circleMarker(pos, {
-      radius: 6,
+      radius: 7,
       color: '#ffffff',
-      weight: 1.5,
+      weight: 2,
       fillColor: poiColor(poi.type),
-      fillOpacity: 0.95
+      fillOpacity: 1
     })
-      .bindPopup(`<strong>${escapeHtml(poi.type)} · ${escapeHtml(poi.name)}</strong><br/>距离：${escapeHtml(poi.distance)}`)
+      .bindPopup(`<div style="color:#0f172a;font-size:12px;"><strong>${escapeHtml(poi.type)} · ${escapeHtml(poi.name)}</strong><br/>距离：${escapeHtml(poi.distance)}</div>`)
       .addTo(markerLayerGroup!)
   })
 
   if (pts.length > 1) {
-    miniMap.fitBounds(L.latLngBounds(pts), { padding: [32, 32], maxZoom: 15 })
+    miniMap.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15 })
   } else {
     miniMap.setView(hotelPos, 14)
   }
+  void hotelPin
 }
 
 const applyMiniTileLayer = () => {
@@ -174,20 +179,26 @@ const applyMiniTileLayer = () => {
     currentTileLayer = null
   }
   let errCount = 0
-  const isAmap = activeMode.value === 'amap'
-  const tileUrl = isAmap
-    ? 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
-    : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+  let tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+  let opts: L.TileLayerOptions = { maxZoom: 19, attribution: '&copy; OpenStreetMap' }
 
-  const opts: L.TileLayerOptions = isAmap
-    ? { subdomains: ['1', '2', '3', '4'], maxZoom: 18, attribution: '&copy; 高德地图' }
-    : { maxZoom: 18, attribution: '&copy; Esri' }
+  if (activeMode.value === 'amap') {
+    tileUrl = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
+    opts = { subdomains: ['1', '2', '3', '4'], maxZoom: 18, attribution: '&copy; 高德地图' }
+  } else if (activeMode.value === 'esri') {
+    tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+    opts = { maxZoom: 18, attribution: '&copy; Esri' }
+  }
 
   currentTileLayer = L.tileLayer(tileUrl, opts)
   currentTileLayer.on('tileerror', () => {
     errCount += 1
     if (errCount >= 4) {
-      if (activeMode.value === 'esri') {
+      if (activeMode.value === 'osm') {
+        activeMode.value = 'esri'
+        drawMarkers()
+        applyMiniTileLayer()
+      } else if (activeMode.value === 'esri') {
         activeMode.value = 'amap'
         drawMarkers()
         applyMiniTileLayer()
@@ -209,7 +220,7 @@ onMounted(() => {
     center: toMapCoord(props.hotel.lat, props.hotel.lng),
     zoom: 14,
     minZoom: 10,
-    maxZoom: 18,
+    maxZoom: 19,
     scrollWheelZoom: false
   })
 
@@ -226,21 +237,26 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.hainan-map-dark-tiles :deep(img.leaflet-tile) {
-  filter: invert(92%) hue-rotate(180deg) brightness(90%) contrast(92%) saturate(85%);
+.hainan-mini-map :deep(.leaflet-container) {
+  background: #aad3df;
+}
+.hainan-mini-map :deep(.hainan-mini-label) {
+  background: transparent;
+  border: 0;
 }
 .hainan-mini-map :deep(.leaflet-popup-content-wrapper) {
   border-radius: 0.75rem;
   font-family: inherit;
-  background: var(--modal-bg);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.97);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.14);
 }
 .hainan-mini-map :deep(.leaflet-popup-tip) {
-  background: var(--modal-bg);
+  background: rgba(255, 255, 255, 0.97);
 }
 .hainan-mini-map :deep(.leaflet-control-attribution) {
   font-size: 10px;
-  opacity: 0.72;
+  background: rgba(255, 255, 255, 0.82);
+  color: #334155;
 }
 </style>

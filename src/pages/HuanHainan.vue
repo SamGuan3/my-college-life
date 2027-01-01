@@ -215,11 +215,11 @@
         <div class="flex flex-wrap gap-2">
           <button
             type="button"
-            class="min-h-[36px] px-3 py-1.5 rounded-full border text-xs cursor-pointer transition-colors"
+            class="min-h-[36px] px-3.5 py-1.5 rounded-full border text-xs cursor-pointer transition-all"
             :style="
               selectedDayNumber === null
-                ? { background: 'var(--btn-solid-bg)', color: 'var(--btn-solid-text)', borderColor: 'transparent', fontWeight: 500 }
-                : { background: 'var(--btn-glass-bg)', color: 'var(--text-secondary)', borderColor: 'var(--border)' }
+                ? { background: 'rgba(248, 250, 252, 0.95)', color: '#0f172a', borderColor: 'transparent', fontWeight: 600 }
+                : { background: 'rgba(15, 23, 42, 0.78)', color: '#e2e8f0', borderColor: 'rgba(148, 163, 184, 0.28)' }
             "
             @click="resetMapView"
           >
@@ -229,17 +229,17 @@
             v-for="(day, idx) in currentDays"
             :key="day.dayNumber"
             type="button"
-            class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs cursor-pointer transition-colors num-tabular"
+            class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs cursor-pointer transition-all num-tabular"
             :style="
               selectedDayNumber === day.dayNumber
-                ? { background: 'var(--btn-glass-hover)', color: 'var(--text-primary)', borderColor: DAY_COLORS[idx % DAY_COLORS.length], fontWeight: 600 }
-                : { background: 'var(--btn-glass-bg)', color: 'var(--text-secondary)', borderColor: 'var(--border)' }
+                ? { background: 'rgba(15, 23, 42, 0.94)', color: '#f8fafc', borderColor: DAY_COLORS[idx % DAY_COLORS.length], fontWeight: 600, boxShadow: `0 0 0 1px ${DAY_COLORS[idx % DAY_COLORS.length]}` }
+                : { background: 'rgba(15, 23, 42, 0.78)', color: '#e2e8f0', borderColor: 'rgba(148, 163, 184, 0.25)' }
             "
             @click="handleSelectDay(day.dayNumber)"
           >
             <span
               class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-              :style="{ background: DAY_COLORS[idx % DAY_COLORS.length] }"
+              :style="{ background: DAY_COLORS[idx % DAY_COLORS.length], boxShadow: '0 0 0 1.5px rgba(255,255,255,0.65)' }"
             ></span>
             <span>D{{ day.dayNumber }} · {{ day.distanceKm }}km</span>
             <span class="opacity-70">{{ computedDates[idx]?.shortDisplay }}</span>
