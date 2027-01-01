@@ -15,6 +15,12 @@ const routes = [
     meta: { title: '项目与经历 · 关山' }
   },
   {
+    path: '/huan-hainan',
+    name: 'HuanHainan',
+    component: () => import('../pages/HuanHainan.vue'),
+    meta: { title: '环海南岛骑行指南 · 关山' }
+  },
+  {
     path: '/experience',
     redirect: { path: '/projects', hash: '#resume' }
   },
