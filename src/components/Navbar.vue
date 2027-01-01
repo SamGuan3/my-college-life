@@ -15,15 +15,25 @@
 
         <div class="flex items-center gap-2 sm:gap-5">
           <nav class="hidden md:flex items-center gap-1" aria-label="主导航">
-            <router-link
-              v-for="item in navItems"
-              :key="item.path"
-              :to="item.path"
-              class="nav-link px-3.5 py-1.5 rounded-full text-sm transition-colors no-underline"
-              :class="{ 'nav-link-active': route.path === item.path }"
-            >
-              {{ item.label }}
-            </router-link>
+            <template v-for="item in navItems" :key="item.external ? item.href : item.path">
+              <a
+                v-if="item.external"
+                :href="item.href"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="nav-link px-3.5 py-1.5 rounded-full text-sm transition-colors no-underline"
+              >
+                {{ item.label }}
+              </a>
+              <router-link
+                v-else
+                :to="item.path"
+                class="nav-link px-3.5 py-1.5 rounded-full text-sm transition-colors no-underline"
+                :class="{ 'nav-link-active': route.path === item.path }"
+              >
+                {{ item.label }}
+              </router-link>
+            </template>
           </nav>
 
           <div class="flex items-center gap-1.5">
@@ -53,16 +63,27 @@
       <transition name="fade">
         <div v-if="mobileMenuOpen" class="md:hidden mt-2.5">
           <div class="liquid-glass p-3 flex flex-col gap-1">
-            <router-link
-              v-for="item in navItems"
-              :key="item.path"
-              :to="item.path"
-              class="nav-link px-4 py-2.5 rounded-full text-sm no-underline"
-              :class="{ 'nav-link-active': route.path === item.path }"
-              @click="mobileMenuOpen = false"
-            >
-              {{ item.label }}
-            </router-link>
+            <template v-for="item in navItems" :key="item.external ? item.href : item.path">
+              <a
+                v-if="item.external"
+                :href="item.href"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="nav-link px-4 py-2.5 rounded-full text-sm no-underline"
+                @click="mobileMenuOpen = false"
+              >
+                {{ item.label }}
+              </a>
+              <router-link
+                v-else
+                :to="item.path"
+                class="nav-link px-4 py-2.5 rounded-full text-sm no-underline"
+                :class="{ 'nav-link-active': route.path === item.path }"
+                @click="mobileMenuOpen = false"
+              >
+                {{ item.label }}
+              </router-link>
+            </template>
           </div>
         </div>
       </transition>
@@ -79,9 +100,18 @@ import Icon from './Icon.vue'
 const route = useRoute()
 const mobileMenuOpen = ref(false)
 
-const navItems = [
+type NavItem =
+  | { label: string; path: string; external?: false }
+  | { label: string; href: string; external: true }
+
+const navItems: NavItem[] = [
   { label: '首页', path: '/' },
   { label: '项目与经历', path: '/projects' },
+  {
+    label: '环海南',
+    href: 'https://muse.ai/s/huan-hai-nan-dao-qi-xing-xoc79xcg3l2h6/4xTK2SaMOpv3NNuz5-E0S2RFCcIrna2dlU5jvsYCL9I',
+    external: true
+  },
   { label: '联系', path: '/contact' }
 ]
 
