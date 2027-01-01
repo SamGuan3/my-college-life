@@ -71,13 +71,13 @@
 
     <!-- Map Container -->
     <div
-      class="relative z-0 isolate rounded-2xl overflow-hidden border"
-      style="border-color: var(--border-strong);"
+      class="hainan-map-container relative z-0 isolate rounded-2xl overflow-hidden border"
+      :class="{ 'hainan-map-dark-tiles': isDark && activeTileMode !== 'offline' }"
+      :style="{ borderColor: 'var(--border-strong)', background: isDark ? '#071324' : '#dbeafe' }"
     >
       <div
         ref="mapEl"
-        class="hainan-map-container w-full h-[360px] sm:h-[460px] lg:h-[520px]"
-        :style="{ background: isDark ? '#071324' : '#dbeafe' }"
+        class="w-full h-[360px] sm:h-[460px] lg:h-[520px]"
       ></div>
       <div
         class="absolute bottom-2 left-2 z-[400] px-2.5 py-1 rounded-full text-[11px] pointer-events-none"
@@ -87,7 +87,7 @@
           border: '1px solid var(--border)'
         }"
       >
-        {{ activeTileMode === 'amap' ? '高德底图（GCJ-02 已对齐）' : activeTileMode === 'offline' ? '离线矢量海岸线底图' : '公开路网底图（WGS-84）' }} · 道路几何非实测 GPS
+        {{ activeTileMode === 'amap' ? '高德中文底图（GCJ-02 已对齐）' : activeTileMode === 'esri' ? 'Esri 全球路网（WGS-84 原生）' : '离线矢量海岸线底图' }} · 道路几何非实测 GPS
       </div>
     </div>
   </div>
@@ -110,7 +110,7 @@ import { SUPPLY_POINTS } from '../../data/hainanRentalsAndSupplies'
 import { HAINAN_PHOTO_SPOTS } from '../../data/hainanPhotoSpots'
 import { buildAmapMarkerUrl, wgs84LatLngToGcj02 } from '../../utils/coordTransform'
 
-type TileMode = 'standard' | 'amap' | 'offline'
+type TileMode = 'amap' | 'esri' | 'offline'
 
 const props = defineProps<{
   days: RouteDay[]
@@ -126,13 +126,14 @@ const themeContext = inject<{ isDark: Ref<boolean> }>('theme')
 const isDark = themeContext?.isDark ?? ref(true)
 
 const mapEl = ref<HTMLElement | null>(null)
-const activeTileMode = ref<TileMode>('standard')
+const activeTileMode = ref<TileMode>('esri')
 const fallbackNotice = ref('')
+const onlineTilesReady = ref(false)
 let tileErrorCount = 0
 
 const baseModes: { id: TileMode; label: string }[] = [
-  { id: 'standard', label: '标准底图' },
-  { id: 'amap', label: '高德底图' },
+  { id: 'esri', label: 'Esri 路网' },
+  { id: 'amap', label: '高德中文底图' },
   { id: 'offline', label: '离线矢量' }
 ]
 
@@ -177,6 +178,11 @@ const buildVectorBase = () => {
   if (!map || !vectorBaseGroup) return
   vectorBaseGroup.clearLayers()
 
+  // Only paint opaque Hainan Island polygon when offline or while online tiles haven't loaded yet
+  if (activeTileMode.value !== 'offline' && onlineTilesReady.value) {
+    return
+  }
+
   const coastPts = HAINAN_COASTLINE_COORDS.map(([lat, lng]) => toMapCoord(lat, lng))
   L.polygon(coastPts, {
     pane: 'vectorPane',
@@ -212,6 +218,8 @@ const applyTileLayer = () => {
     currentTileLayer = null
   }
   tileErrorCount = 0
+  onlineTilesReady.value = false
+  buildVectorBase()
 
   if (activeTileMode.value === 'offline') {
     return
@@ -220,28 +228,34 @@ const applyTileLayer = () => {
   const url =
     activeTileMode.value === 'amap'
       ? 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
-      : isDark.value
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
+      : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
 
-  const subdomains = activeTileMode.value === 'amap' ? ['1', '2', '3', '4'] : ['a', 'b', 'c', 'd']
+  const tileOptions: L.TileLayerOptions =
+    activeTileMode.value === 'amap'
+      ? {
+          subdomains: ['1', '2', '3', '4'],
+          maxZoom: 18,
+          minZoom: 7,
+          attribution: '&copy; 高德地图'
+        }
+      : {
+          maxZoom: 18,
+          minZoom: 7,
+          attribution: '&copy; Esri'
+        }
 
-  currentTileLayer = L.tileLayer(url, {
-    subdomains,
-    maxZoom: 17,
-    minZoom: 7,
-    crossOrigin: true,
-    attribution:
-      activeTileMode.value === 'amap'
-        ? '&copy; 高德地图'
-        : '&copy; OpenStreetMap &copy; CARTO'
+  currentTileLayer = L.tileLayer(url, tileOptions)
+
+  currentTileLayer.once('tileload', () => {
+    onlineTilesReady.value = true
+    buildVectorBase()
   })
 
   currentTileLayer.on('tileerror', () => {
     tileErrorCount += 1
     if (tileErrorCount >= 6) {
-      if (activeTileMode.value === 'standard') {
-        fallbackNotice.value = '标准瓦片加载受限，已自动切换高德底图'
+      if (activeTileMode.value === 'esri') {
+        fallbackNotice.value = 'Esri 瓦片加载受限，已自动切换高德底图'
         activeTileMode.value = 'amap'
         rebuildAll()
       } else if (activeTileMode.value === 'amap') {
@@ -584,13 +598,13 @@ watch(
 watch(isDark, () => {
   if (!map) return
   buildVectorBase()
-  if (activeTileMode.value === 'standard') {
-    applyTileLayer()
-  }
 })
 </script>
 
 <style scoped>
+.hainan-map-dark-tiles :deep(img.leaflet-tile) {
+  filter: invert(92%) hue-rotate(180deg) brightness(90%) contrast(92%) saturate(85%);
+}
 .hainan-map-container :deep(.leaflet-popup-content-wrapper) {
   border-radius: 0.75rem;
   font-family: inherit;
