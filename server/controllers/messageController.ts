@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import mongoose from 'mongoose';
 import Message from '../models/Message.ts';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -49,38 +50,53 @@ export const createMessage = async (req: Request, res: Response): Promise<void> 
     res.status(201).json({
       success: true,
       message: '留言已成功提交',
-      data: savedMessage
+      data: {
+        _id: savedMessage._id,
+        name: savedMessage.name,
+        subject: savedMessage.subject,
+        message: savedMessage.message,
+        createdAt: savedMessage.createdAt
+      }
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : '提交留言失败';
     res.status(400).json({
       success: false,
-      message: error.message || '提交留言失败'
+      message: msg
     });
   }
 };
 
-export const getMessages = async (req: Request, res: Response): Promise<void> => {
+export const getMessages = async (_req: Request, res: Response): Promise<void> => {
   try {
     const messages = await Message.find()
+      .select('-email -__v')
       .sort({ createdAt: -1 })
-      .limit(50);
+      .limit(50)
+      .lean();
 
     res.status(200).json({
       success: true,
       data: messages
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : '获取留言列表失败';
     res.status(500).json({
       success: false,
-      message: error.message || '获取留言列表失败'
+      message: msg
     });
   }
 };
 
 export const getMessageById = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
-    const message = await Message.findById(id);
+    const id = String(req.params.id ?? '');
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({ success: false, message: '无效的留言 ID' });
+      return;
+    }
+
+    const message = await Message.findById(id).select('-__v').lean();
 
     if (!message) {
       res.status(404).json({
@@ -94,18 +110,24 @@ export const getMessageById = async (req: Request, res: Response): Promise<void>
       success: true,
       data: message
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : '获取留言失败';
     res.status(500).json({
       success: false,
-      message: error.message || '获取留言失败'
+      message: msg
     });
   }
 };
 
 export const deleteMessage = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
-    const deletedMessage = await Message.findByIdAndDelete(id);
+    const id = String(req.params.id ?? '');
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({ success: false, message: '无效的留言 ID' });
+      return;
+    }
+
+    const deletedMessage = await Message.findByIdAndDelete(id).select('-__v').lean();
 
     if (!deletedMessage) {
       res.status(404).json({
@@ -120,10 +142,11 @@ export const deleteMessage = async (req: Request, res: Response): Promise<void> 
       message: '留言已删除',
       data: deletedMessage
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : '删除留言失败';
     res.status(500).json({
       success: false,
-      message: error.message || '删除留言失败'
+      message: msg
     });
   }
 };

@@ -1,33 +1,47 @@
 <template>
-  <div class="min-h-screen" :class="themeClass">
-    <div class="relative z-10">
-      <Navbar title="呱鲨的成长历程" />
+  <div class="min-h-screen flex flex-col relative" :class="themeClass">
+    <div class="cursor-ambient" aria-hidden="true"></div>
+    <Navbar />
 
+    <main class="flex-1 relative z-10">
       <router-view v-slot="{ Component, route }">
-        <transition name="fade">
+        <transition name="fade" mode="out-in">
           <component :is="Component" :key="route.path" />
         </transition>
       </router-view>
-    </div>
+    </main>
 
-    <MusicPlayer />
+    <SiteFooter class="relative z-10" />
+    <BackToTop />
+    <ToastContainer />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import Navbar from './components/Navbar.vue'
-import MusicPlayer from './components/MusicPlayer.vue'
-import { onMounted, provide, ref, watch } from 'vue'
+import SiteFooter from './components/SiteFooter.vue'
+import BackToTop from './components/BackToTop.vue'
+import ToastContainer from './components/ToastContainer.vue'
+import { useGlassSpotlight } from './composables/useGlassSpotlight'
+
+useGlassSpotlight()
 
 const isDark = ref(true)
+const themeClass = computed(() => (isDark.value ? 'theme-dark' : 'theme-light'))
+
+const applyTheme = () => {
+  document.documentElement.className = themeClass.value
+  const metaTheme = document.querySelector('meta[name="theme-color"]')
+  if (metaTheme) {
+    metaTheme.setAttribute('content', isDark.value ? '#05070e' : '#eef2f7')
+  }
+}
 
 const toggleTheme = () => {
   isDark.value = !isDark.value
   localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
-  updateTheme()
 }
-
-const themeClass = ref('theme-dark')
 
 provide('theme', {
   isDark,
@@ -36,30 +50,11 @@ provide('theme', {
 
 onMounted(() => {
   const savedTheme = localStorage.getItem('theme')
-  if (savedTheme !== null) {
+  if (savedTheme === 'light' || savedTheme === 'dark') {
     isDark.value = savedTheme === 'dark'
   }
-  updateTheme()
+  applyTheme()
 })
 
-const updateTheme = () => {
-  themeClass.value = isDark.value ? 'theme-dark' : 'theme-light'
-  document.documentElement.className = themeClass.value
-}
-
-watch(isDark, () => {
-  updateTheme()
-})
+watch(isDark, applyTheme)
 </script>
-
-<style>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-</style>

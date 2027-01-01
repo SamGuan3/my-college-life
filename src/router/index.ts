@@ -1,35 +1,53 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../pages/Home.vue'
-import Projects from '../pages/Projects.vue'
-import Experience from '../pages/Experience.vue'
-import Contact from '../pages/Contact.vue'
 
 const routes = [
   {
     path: '/',
     name: 'Home',
-    component: Home
+    component: Home,
+    meta: { title: '关山 · 个人主页' }
   },
   {
     path: '/projects',
     name: 'Projects',
-    component: Projects
+    component: () => import('../pages/Projects.vue'),
+    meta: { title: '项目与经历 · 关山' }
   },
   {
     path: '/experience',
-    name: 'Experience',
-    component: Experience
+    redirect: { path: '/projects', hash: '#resume' }
   },
   {
     path: '/contact',
     name: 'Contact',
-    component: Contact
+    component: () => import('../pages/Contact.vue'),
+    meta: { title: '联系我 · 关山' }
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/'
   }
 ]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
+    if (to.hash) {
+      return { el: to.hash, behavior: 'smooth', top: 96 }
+    }
+    return { top: 0, behavior: 'smooth' }
+  }
+})
+
+router.afterEach((to) => {
+  if (typeof to.meta?.title === 'string') {
+    document.title = to.meta.title
+  }
 })
 
 export default router
